@@ -1,0 +1,8 @@
+# RAG demo: run Python script with same network as postgres (avoids host port/auth issues)
+FROM python:3.12-slim
+WORKDIR /app
+RUN pip install --no-cache-dir "psycopg[binary]>=3.1" "openai>=1.0" "python-dotenv>=1.0"
+COPY demos/02-rag/02-rag-demo.py /app/
+ENV DATABASE_URL=postgresql://postgres:postgres@postgres:5432/codejam
+ENTRYPOINT ["python", "/app/02-rag-demo.py"]
+CMD ["ingest"]

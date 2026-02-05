@@ -1,0 +1,29 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    container_name: explore-modern-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: codejam
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./demos:/demos:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d codejam"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # RAG demo: run via Docker so it connects to postgres on the same network (no host port/auth issues)
+  rag:
+    build:
+      context: .
+      dockerfile: Dockerfile.rag
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/codejam
+    depends_on:
+      postgres:
+        condition: service_healthy

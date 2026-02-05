@@ -1,0 +1,16 @@
+[tool.poetry]
+name = "explore-modern-postgres"
+version = "0.1.0"
+description = "Code Jam demos for PostgreSQL 18.1: indexing, pgvector RAG, and new features"
+packages = []
+package-mode = false
+
+[tool.poetry.dependencies]
+python = "^3.11"
+psycopg = {extras = ["binary"], version = ">=3.1"}
+openai = ">=1.0"
+python-dotenv = ">=1.0"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
