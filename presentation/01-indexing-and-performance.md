@@ -57,6 +57,56 @@ Every index type you'll see below works the same way at a high level: it maps **
 
 ---
 
+## Primary Keys — Automatic B-tree Indexes
+
+When you declare a column as `PRIMARY KEY`, Postgres **automatically creates a unique B-tree index** on that column (or columns, for composite primary keys). You don't get a choice of index type — it's always B-tree.
+
+```sql
+CREATE TABLE users (
+    id SERIAL PRIMARY KEY,   -- Postgres automatically creates a unique B-tree index
+    email TEXT NOT NULL
+);
+
+-- This is equivalent to:
+CREATE TABLE users (
+    id SERIAL NOT NULL,
+    email TEXT NOT NULL,
+    CONSTRAINT users_pkey PRIMARY KEY (id)
+);
+-- Behind the scenes, PRIMARY KEY (id) creates:
+--   CREATE UNIQUE INDEX users_pkey ON users USING btree (id);
+```
+
+**Why B-tree?** A primary key must enforce two things: **uniqueness** and **NOT NULL**. B-tree is the only index type that natively supports unique constraint enforcement in Postgres. Hash indexes, BRIN, and GIN cannot enforce uniqueness — they don't maintain the sorted structure needed to efficiently detect duplicates during inserts.
+
+**Common misconception:** "Primary keys use hash indexes because lookups are O(1)." In reality, B-tree lookups are O(log N), but for practical table sizes the difference is negligible — a B-tree on 1 billion rows needs only ~30 comparisons. And B-tree gives you range scans and ordering for free, which hash cannot.
+
+```
+  What happens when you INSERT with a primary key:
+
+  1. Compute where the new key belongs in the B-tree
+  2. Check the leaf page — is this key already there?
+     ├── Yes → ERROR: duplicate key violates unique constraint
+     └── No  → Insert the key into the B-tree + append the row to the heap
+```
+
+**You can verify this yourself:**
+```sql
+-- See the index Postgres created for your primary key:
+SELECT indexname, indexdef
+FROM pg_indexes
+WHERE tablename = 'your_table';
+
+-- Output:
+--  indexname     |                indexdef
+-- --------------+-----------------------------------------------
+--  your_table_pkey | CREATE UNIQUE INDEX your_table_pkey ON your_table USING btree (id)
+```
+
+**Key takeaway:** Every primary key is a B-tree index. If you understand B-tree (below), you understand how your primary key lookups work.
+
+---
+
 ## B-tree — The Swiss Army Knife
 
 **Demo file:** `demos/01-indexing/01-index-types.sql`
@@ -443,7 +493,7 @@ If `idx_scan = 0` for weeks on a production system, that index is dead weight �
 
 | Index | How it works | Best for | Watch out |
 |-------|-------------|----------|-----------|
-| **B-tree** | Sorted balanced tree | Equality, ranges, sorting | Default choice; overkill for pure equality |
+| **B-tree** | Sorted balanced tree | Equality, ranges, sorting, **primary keys** | Default choice; overkill for pure equality |
 | **BRIN** | Min/max per block range | Time-series, append-only | Useless if data isn't physically ordered |
 | **GIN** | Inverted index (value -> rows) | JSONB, arrays, full-text | Slower writes; larger on disk |
 | **Hash** | Hash buckets | Pure equality only | Can't range scan or sort |
